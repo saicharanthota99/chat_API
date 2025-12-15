@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OTP Verification</title>
+  <meta name="description" content="Secure OTP verification page with accessible inputs, auto-focus, paste support and resend timer." />
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --accent:#ff7a59; --muted:#94a3b8; --glass: rgba(255,255,255,0.03);
+      --success:#22c55e; --danger:#ef4444;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background:linear-gradient(180deg,#021428 0%, #071229 60%); color:#e6eef6; display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+    .container{width:100%;max-width:920px;background:linear-gradient(180deg,var(--card), rgba(8,14,20,0.6));border-radius:12px;padding:28px;box-shadow:0 10px 30px rgba(2,6,23,0.6);display:grid;grid-template-columns:1fr 420px;gap:24px}
+    @media (max-width:880px){.container{grid-template-columns:1fr;padding:20px} .illustration{display:none}}
+
+    .illustration{background:linear-gradient(180deg,#06263a,#08364a);border-radius:12px;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+    .illustration h2{margin:0 0 8px;font-size:20px}
+    .illustration p{margin:0;color:var(--muted);font-size:14px}
+
+    .card{padding:6px 2px}
+    h1{font-size:20px;margin:0 0 6px}
+    p.lead{margin:0 0 18px;color:var(--muted)}
+
+    .masked{font-weight:600;color:#fff}
+
+    .otp-row{display:flex;gap:10px;justify-content:center;margin:18px 0 12px}
+    .otp{width:52px;height:64px;border-radius:10px;background:var(--glass);border:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:28px;letter-spacing:4px;color:#fff}
+    .otp input{width:100%;height:100%;text-align:center;background:transparent;border:0;outline:none;font-size:28px;color:inherit}
+
+    .meta{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),#ff5c3a);color:white;font-weight:600;cursor:pointer}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+    .btn[disabled]{opacity:0.5;cursor:not-allowed}
+
+    .small{font-size:13px;color:var(--muted)}
+    .link{color:#c7f0ea;text-decoration:underline;cursor:pointer}
+
+    .notice{margin-top:8px;color:var(--muted);font-size:13px}
+    .error{color:var(--danger);margin-top:8px}
+    .success{color:var(--success);margin-top:8px}
+
+    footer{margin-top:14px;color:var(--muted);font-size:12px;text-align:center}
+
+    /* focus styles */
+    .otp input:focus{box-shadow:0 0 0 4px rgba(255,122,89,0.08);border-radius:8px}
+
+  </style>
+</head>
+<body>
+  <main class="container" role="main">
+    <section class="card" aria-labelledby="otp-heading">
+      <h1 id="otp-heading">Verify it's you</h1>
+      <p class="lead">Enter the 6‑digit code we sent to <span id="maskedDest" class="masked">+91 •••• ••1234</span>. This code expires in <strong id="expires">03:00</strong>.</p>
+
+      <form  method="post" action={{url_for('otpverify', signed_userdata=signed_userdata)}} autocomplete="one-time-code" novalidate>
+        <label for="otp-inputs" class="small">One-time passcode</label>
+        <div id="otp-inputs" class="otp-row" role="group" aria-label="6 digit verification code">
+          <!-- 6 single-character inputs for better UX and accessibility -->
+          <div class="otp" aria-hidden="true"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 1" id="d1"></div>
+          <div class="otp" aria-hidden="true"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 2" id="d2"></div>
+          <div class="otp" aria-hidden="true"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 3" id="d3"></div>
+          <div class="otp" aria-hidden="true"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 4" id="d4"></div>
+          <div class="otp" aria-hidden="true"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 5" id="d5"></div>
+          <div class="otp" aria-hidden="true"><input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Digit 6" id="d6"></div>
+        </div>
+
+        <div class="meta">
+          <div>
+            <button type="submit" id="submitBtn" class="btn" disabled>Verify</button>
+            <button type="button" id="backBtn" class="btn ghost">Change number</button>
+          </div>
+          <div class="small" id="resendWrap">
+            <span id="resendTimer">Resend code in <strong id="timer">00:30</strong></span>
+            <button type="button" id="resendBtn" class="btn ghost" style="display:none">Resend</button>
+          </div>
+        </div>
+
+        <div id="message" role="status" aria-live="polite"></div>
+      </form>
+
+      <footer>Didn't receive it? Check your spam folder or request a new code.</footer>
+    </section>
+
+    <aside class="illustration" aria-hidden="true">
+      <svg width="160" height="160" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="margin-bottom:12px">
+        <rect x="1" y="3" width="22" height="14" rx="2" fill="#062f44"></rect>
+        <path d="M7 10h10M7 6h10" stroke="#00d4b2" stroke-width="1.2" stroke-linecap="round"></path>
+      </svg>
+      <h2>Secure sign in</h2>
+      <p>We use one-time codes to protect your account. This code expires automatically to keep your account safe.</p>
+    </aside>
+  </main>
+
+  <script>
+    // Basic OTP UI logic: auto-move, paste support, form submit placeholder, resend timer
+    (function(){
+      const inputs = Array.from(document.querySelectorAll('#otp-inputs input'));
+      const submitBtn = document.getElementById('submitBtn');
+      const message = document.getElementById('message');
+      const resendBtn = document.getElementById('resendBtn');
+      const resendTimer = document.getElementById('timer');
+      const resendWrap = document.getElementById('resendWrap');
+
+      // autofocus first input
+      inputs[0].focus();
+
+      function getCode(){ return inputs.map(i=>i.value).join(''); }
+      function updateSubmit(){ submitBtn.disabled = getCode().length !== inputs.length; }
+
+      inputs.forEach((input, idx) => {
+        input.addEventListener('input', (e) => {
+          const val = e.target.value.replace(/[^0-9]/g,'');
+          e.target.value = val;
+          if(val && idx < inputs.length -1) inputs[idx+1].focus();
+          updateSubmit();
+        });
+
+        input.addEventListener('keydown', (e)=>{
+          if(e.key === 'Backspace' && !e.target.value && idx>0){
+            inputs[idx-1].focus();
+          }
+          // allow arrow navigation
+          if(e.key === 'ArrowLeft' && idx>0) inputs[idx-1].focus();
+          if(e.key === 'ArrowRight' && idx < inputs.length-1) inputs[idx+1].focus();
+        });
+
+        // handle paste into any input (paste 6 digits at once)
+        input.addEventListener('paste', (e)=>{
+          e.preventDefault();
+          const text = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g,'').slice(0, inputs.length);
+          for(let i=0;i<text.length;i++) inputs[i].value = text[i];
+          if(text.length) inputs[Math.min(text.length, inputs.length)-1].focus();
+          updateSubmit();
+        });
+      });
+
+      document.getElementById('otpForm').addEventListener('submit', (e)=>{
+        e.preventDefault();
+        const code = getCode();
+        if(code.length !== inputs.length){
+          message.textContent = 'Please enter the complete code.'; message.className='error'; return;
+        }
+        // Placeholder: send code to server via fetch (replace URL)
+        submitBtn.disabled = true; message.textContent='Verifying...'; message.className='small';
+
+        // Simulate server call (replace with real fetch)
+        setTimeout(()=>{
+          // fake success when code === '123456' for demo
+          if(code === '123456'){
+            message.textContent='Verified successfully — redirecting...'; message.className='success';
+            // simulate redirect
+            setTimeout(()=>{ window.location.href = '/dashboard'; }, 900);
+          } else {
+            message.textContent='Invalid code. Please try again.'; message.className='error';
+            submitBtn.disabled = false;
+            inputs.forEach(i=>i.value=''); inputs[0].focus();
+          }
+        }, 800);
+      });
+
+      // Resend timer logic
+      let countdown = 30; // seconds until next resend allowed
+      resendTimer.textContent = new Date(countdown * 1000).toISOString().substr(14,5);
+      const interval = setInterval(()=>{
+        countdown--;
+        resendTimer.textContent = new Date(Math.max(0, countdown) * 1000).toISOString().substr(14,5);
+        if(countdown <= 0){
+          clearInterval(interval);
+          document.getElementById('resendTimer').style.display='none';
+          resendBtn.style.display='inline-block';
+        }
+      },1000);
+
+      resendBtn.addEventListener('click', ()=>{
+        resendBtn.disabled = true; message.textContent = 'Resending code...'; message.className='small';
+        // Replace with actual resend API call
+        setTimeout(()=>{
+          message.textContent = 'A new code has been sent.'; message.className='success'; resendBtn.style.display='none';
+          // restart timer
+          countdown = 30; document.getElementById('resendTimer').style.display='inline';
+          const newInterval = setInterval(()=>{
+            countdown--;
+            resendTimer.textContent = new Date(Math.max(0,countdown) * 1000).toISOString().substr(14,5);
+            if(countdown<=0){ clearInterval(newInterval); document.getElementById('resendTimer').style.display='none'; resendBtn.style.display='inline-block'; }
+          },1000);
+          resendBtn.disabled = false;
+        }, 900);
+      });
+
+      document.getElementById('backBtn').addEventListener('click', ()=>{
+        // implement change phone/email flow
+        message.textContent = '';
+        window.location.href = '/change-contact';
+      });
+
+      // Expose a small helper for server-side rendering to set masked destination
+      window.setMaskedDestination = function(text){
+        const el = document.getElementById('maskedDest');
+        if(el) el.textContent = text;
+      };
+
+    })();
+  </script>
+</body>
+</html>
